@@ -11,7 +11,10 @@ use Illuminate\Support\Facades\DB;
 
 class RepairCustomerListings extends Command
 {
-    protected $signature = 'opnavi:repair-listings {csv : 取り込みに使用したCSV} {--apply : 差分をDBに反映する}';
+    protected $signature = 'opnavi:repair-listings {csv : 取り込みに使用したCSV}
+        {--business-name= : 完全一致する1事業者に限定する}
+        {--ota-only : Web URLには触れず掲載OTAだけを補正する}
+        {--apply : 差分をDBに反映する}';
     protected $description = '既存顧客の掲載OTA・無効なWeb URLの差分を確認（既定は書き込みなし）';
 
     public function handle(CustomerImportService $import): int
@@ -29,9 +32,18 @@ class RepairCustomerListings extends Command
             return self::FAILURE;
         }
 
+        $targeted = $this->input->hasParameterOption('--business-name');
+        $name = trim((string) $this->option('business-name'));
         $groups = [];
         foreach ($source['rows'] as $row) {
+            if ($targeted && ($name === '' || trim($row['事業者名']) !== $name)) {
+                continue;
+            }
             $groups[serialize([trim($row['事業者名']), trim($row['住所'])])][] = $row;
+        }
+        if ($targeted && count($groups) !== 1) {
+            $this->error('指定した事業者を取り込み対象のCSV行から一意に特定できません。DBは変更していません。');
+            return self::FAILURE;
         }
         $apply = (bool) $this->option('apply');
         $counts = ['差分あり' => 0, '変更なし' => 0, '未登録' => 0, '要確認' => 0];
@@ -49,7 +61,7 @@ class RepairCustomerListings extends Command
             $this->line("$label: $count");
         }
 
-        return self::SUCCESS;
+        return $targeted && ($counts['未登録'] || $counts['要確認']) ? self::FAILURE : self::SUCCESS;
     }
 
     private function compare(array $row, bool $apply): string
@@ -78,7 +90,7 @@ class RepairCustomerListings extends Command
             }
         }
         $csvWebsite = trim($row['HP_URL'] ?? $row['Web_URL'] ?? $row['web_URL'] ?? '');
-        $clearWebsite = $csvWebsite !== '' && $customer->website_url === $csvWebsite && WebUrl::optional($csvWebsite) === null;
+        $clearWebsite = ! $this->option('ota-only') && $csvWebsite !== '' && $customer->website_url === $csvWebsite && WebUrl::optional($csvWebsite) === null;
         $linksChanged = $before !== $after;
         if (! $linksChanged && (int) $customer->ota_count === $listings['count'] && ! $clearWebsite) {
             return '変更なし';

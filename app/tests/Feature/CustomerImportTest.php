@@ -153,6 +153,54 @@ class CustomerImportTest extends TestCase
         $this->assertSame(1, Customer::count());
     }
 
+    public function test_seven_listed_providers_with_four_bare_urls_survive_import_and_scoped_repair(): void
+    {
+        $urls = ['https://www.jalan.net/plan/1?a=1&b=2', 'https://experiences.travel.rakuten.co.jp/experiences/2',
+            'https://www.asoview.com/item/activity/3/', 'https://activityjapan.com/publish/feature/4'];
+        $file = $this->listingCsv([
+            ['国内掲載OTA' => 'じゃらん, 楽天トラベル, アソビュー！, Activity Japan, その他1, その他2, その他3',
+                'その他OTA名' => "GYG\nKlool\nKKday", 'OTA_URL（メイン4社）' => implode("\n", $urls)],
+            ['事業者名' => '補正対象外'],
+        ]);
+        $this->post('/opnavi/admin/customers/import', ['csv_file' => $file])->assertSessionHas('status');
+        $customer = Customer::where('business_name', '照合先')->firstOrFail();
+        $this->assertEquals(7, $customer->ota_count);
+        $this->assertSame($urls, $customer->otaLinks()->where('listing_url', '!=', '')->orderBy('id')->pluck('listing_url')->all());
+
+        // Recreate the old import result, including another customer that would otherwise be repaired.
+        Customer::query()->update(['ota_count' => 8, 'website_url' => '未確認', 'sales_memo' => '保存済みメモ']);
+        $customer->otaLinks()->delete();
+        $args = ['csv' => $file->getRealPath(), '--business-name' => '照合先', '--ota-only' => true];
+        $this->artisan('opnavi:repair-listings', $args)->expectsOutput('差分あり: 1')->assertSuccessful();
+        $this->assertEquals(8, $customer->fresh()->ota_count);
+        $this->assertSame(0, $customer->otaLinks()->count());
+        $this->artisan('opnavi:repair-listings', $args + ['--apply' => true])->expectsOutput('差分あり: 1')->assertSuccessful();
+        $this->assertDatabaseHas('opnavi_customers', ['id' => $customer->id, 'ota_count' => 7, 'website_url' => '未確認', 'sales_memo' => '保存済みメモ']);
+        $this->assertDatabaseHas('opnavi_customers', ['business_name' => '補正対象外', 'ota_count' => 8, 'website_url' => '未確認']);
+        $this->artisan('opnavi:repair-listings', $args)->expectsOutput('差分あり: 0')->assertSuccessful();
+
+        $detail = route('customers.show', $customer);
+        foreach ([$this->get($detail), $this->get($detail.'?modal=1', ['X-Requested-With' => 'XMLHttpRequest'])] as $response) {
+            $response->assertOk()->assertSee('GYG（URL未登録）')->assertSee('Klool（URL未登録）')->assertSee('KKday（URL未登録）')
+                ->assertDontSee('OTAリンクは未登録です');
+            foreach ($urls as $url) {
+                $response->assertSee('href="'.e($url).'"', false);
+            }
+        }
+    }
+
+    public function test_targeted_repair_refuses_empty_unknown_or_ambiguous_business_names(): void
+    {
+        $file = $this->listingCsv([[], ['住所' => '別住所']]);
+        $this->post('/opnavi/admin/customers/import', ['csv_file' => $file])->assertSessionHas('status');
+        Customer::query()->update(['ota_count' => 8]);
+        foreach (['', '照合', '照合先'] as $name) {
+            $this->artisan('opnavi:repair-listings', ['csv' => $file->getRealPath(), '--business-name' => $name, '--apply' => true])
+                ->assertFailed();
+        }
+        $this->assertSame(2, Customer::where('ota_count', 8)->count());
+    }
+
     private function listingCsv(array $records): UploadedFile
     {
         $defaults = ['登録日' => '2026/07/20', '事業者名' => '照合先', '地域' => '東京都', '店舗' => '東京店',
