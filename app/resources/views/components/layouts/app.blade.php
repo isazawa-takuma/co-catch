@@ -35,7 +35,9 @@
                     <a href="{{ route($customerIndexRoute) }}" class="{{ request()->routeIs('customers.*') || request()->routeIs('user.customers.*') ? 'active' : '' }}">一覧画面</a>
                     @unless ($isUserScreen)
                         <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}">営業ダッシュボード</a>
-                        <a href="{{ route('admin.user-management.index') }}" class="{{ request()->routeIs('admin.user-management.*') ? 'active' : '' }}">ユーザー管理</a>
+                        @php($managementRoute = request()->route('user')?->managementIndexRoute() ?? request()->route()?->getName())
+                        <a href="{{ route('admin.user-management.index') }}" class="{{ $managementRoute === 'admin.user-management.index' ? 'active' : '' }}">管理者ユーザー</a>
+                        <a href="{{ route('admin.appointers.index') }}" class="{{ $managementRoute === 'admin.appointers.index' ? 'active' : '' }}">アポインター管理</a>
                     @endunless
                 </nav>
                 @auth

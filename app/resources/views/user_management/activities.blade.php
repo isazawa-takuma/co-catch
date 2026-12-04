@@ -1,10 +1,10 @@
 <x-layouts.app title="ユーザー架電状況">
     <div class="page-header">
         <div>
-            <p class="eyebrow">ユーザー管理</p>
+            <p class="eyebrow">{{ $user->role === 'appointment' ? 'アポインター管理' : '管理者ユーザー' }}</p>
             <h1>架電状況</h1>
         </div>
-        <a class="button" href="{{ route('admin.user-management.index') }}">ユーザー管理へ戻る</a>
+        <a class="button" href="{{ route($user->managementIndexRoute()) }}">一覧へ戻る</a>
     </div>
 
     <section class="detail-section user-activity-summary">

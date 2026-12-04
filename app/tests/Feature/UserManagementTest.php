@@ -23,7 +23,7 @@ class UserManagementTest extends TestCase
         $response = $this->actingAs($this->adminUser())->get('/opnavi/admin/customers');
 
         $response->assertOk();
-        $response->assertSee('ユーザー管理');
+        $response->assertSeeInOrder(['管理者ユーザー', 'アポインター管理']);
         $response->assertSee(route('admin.user-management.index'), false);
     }
 
@@ -34,7 +34,7 @@ class UserManagementTest extends TestCase
         $response = $this->actingAs($this->salesUser())->get('/opnavi/user/customers');
 
         $response->assertOk();
-        $response->assertDontSee('ユーザー管理');
+        $response->assertDontSee('管理者ユーザー')->assertDontSee('アポインター管理');
     }
 
     public function test_user_management_page_lists_users_and_add_button(): void
@@ -56,7 +56,7 @@ class UserManagementTest extends TestCase
         $response = $this->actingAs($admin)->get('/opnavi/admin/user_management');
 
         $response->assertOk();
-        $response->assertSee('ユーザー管理');
+        $response->assertSee('<h1>管理者ユーザー</h1>', false);
         $response->assertSee('追加');
         $response->assertSee('data-user-invite-modal', false);
         $response->assertSee(route('admin.user-management.store'), false);
@@ -66,10 +66,8 @@ class UserManagementTest extends TestCase
         $response->assertDontSee('data-user-invite-password readonly', false);
         $response->assertSee('最低8文字・英数字混在');
         $response->assertSee('name="role"', false);
-        $response->assertSee('value="appointment"', false);
-        $response->assertSee('アポイント');
-        $response->assertSee('value="sales"', false);
-        $response->assertSee('営業');
+        $response->assertDontSee('value="appointment"', false);
+        $response->assertDontSee('value="sales"', false);
         $response->assertSee('value="admin"', false);
         $response->assertSee('戻る');
         $response->assertSee('登録');
@@ -77,10 +75,10 @@ class UserManagementTest extends TestCase
         $response->assertSee('管理者');
         $response->assertSee(route('admin.user-management.activities', User::where('email', 'admin@example.com')->firstOrFail()), false);
         $response->assertSee('admin@example.com');
-        $response->assertSee('一般ユーザー');
-        $response->assertSee('user@example.com');
+        $response->assertDontSee('一般ユーザー');
+        $response->assertDontSee('user@example.com');
         $response->assertSee('有効');
-        $response->assertSee('停止中');
+        $response->assertDontSee('停止中');
         $response->assertDontSee('<th>操作</th>', false);
         $response->assertSee('class="row-action-menu"', false);
         $response->assertSee('初期パスワード再発行');
@@ -104,7 +102,7 @@ class UserManagementTest extends TestCase
         $user = User::factory()->create([
             'name' => '営業ユーザー',
             'email' => 'sales-user@illuvia-inc.com',
-            'role' => 'sales',
+            'role' => 'appointment',
         ]);
         $otherUser = User::factory()->create([
             'role' => 'sales',
@@ -171,7 +169,7 @@ class UserManagementTest extends TestCase
 
         Carbon::setTestNow('2026-08-25 15:00:00');
 
-        $index = $this->actingAs($admin)->get('/opnavi/admin/user_management');
+        $index = $this->actingAs($admin)->get('/opnavi/admin/appointers');
         $index->assertOk();
         $index->assertSee('href="'.route('admin.user-management.activities', $user).'"', false);
 

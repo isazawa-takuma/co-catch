@@ -94,7 +94,7 @@ class CustomerAlertTest extends TestCase
         $this->assertNull($customer->next_action_at);
     }
 
-    /** @dataProvider customerScreens */
+    #[\PHPUnit\Framework\Attributes\DataProvider('customerScreens')]
     public function test_overdue_date_can_remain_unchanged_but_cannot_be_replaced_with_another_past_time(string $screen): void
     {
         $user = $screen === 'admin' ? $this->adminUser() : $this->salesUser();

@@ -18,7 +18,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run()
     {
-        $admin = User::updateOrCreate(
+        $admin = User::where('login_scope', 'admin')->updateOrCreate(
             ['email' => 'igarashi.m@illuvia-inc.com'],
             [
                 'name' => '五十嵐 光範',
@@ -32,7 +32,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        User::updateOrCreate(
+        User::where('login_scope', 'user')->updateOrCreate(
             ['email' => 'user@example.local'],
             [
                 'name' => '田中 太郎',
@@ -46,7 +46,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        User::updateOrCreate(
+        User::where('login_scope', 'user')->updateOrCreate(
             ['email' => 'sales-test@example.local'],
             [
                 'name' => 'テスト営業',

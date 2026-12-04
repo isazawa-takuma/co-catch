@@ -58,7 +58,7 @@ class CustomerImportTest extends TestCase
         $this->assertSame(1, Customer::count());
     }
 
-    public function test_confirmed_duplicate_import_keeps_existing_customer_status(): void
+    public function test_confirmed_duplicate_import_keeps_existing_customer_status_and_sales_memo(): void
     {
         $customer = Customer::create([
             'registered_at' => '2026-07-19',
@@ -74,6 +74,7 @@ class CustomerImportTest extends TestCase
             'monthly_open_days' => 20,
             'request_booking_status' => 'あり',
             'status' => '商談中',
+            'sales_memo' => "初回の架電\n次回の予定",
         ]);
         $csv = implode("\n", [
             $this->csvLine(['登録日', '事業者名', '地域', '店舗', '住所', '電話番号（OTA公開）', '体験内容', '国内掲載OTA', '営業日数(1ヶ月)', 'リクエスト予約', 'OTA_URL（メイン4社）', '店舗数', 'ステータス', '担当者']),
@@ -90,6 +91,7 @@ class CustomerImportTest extends TestCase
 
         $customer->refresh();
         $this->assertSame('商談中', $customer->status);
+        $this->assertSame("初回の架電\n次回の予定", $customer->sales_memo);
         $this->assertSame('新店舗', $customer->area_name);
         $this->assertSame('新体験', $customer->experience_title);
         $this->assertEquals(4, $customer->store_count);
@@ -225,7 +227,7 @@ class CustomerImportTest extends TestCase
     private function csvLine(array $values): string
     {
         $handle = fopen('php://temp', 'r+');
-        fputcsv($handle, $values);
+        fputcsv($handle, $values, escape: '\\');
         rewind($handle);
         $line = rtrim(stream_get_contents($handle), "\n");
         fclose($handle);

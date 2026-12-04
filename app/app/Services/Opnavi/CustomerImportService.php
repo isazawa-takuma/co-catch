@@ -127,12 +127,12 @@ class CustomerImportService
     private function readCsv(string $path): array
     {
         $handle = fopen($path, 'r');
-        $headers = fgetcsv($handle);
+        $headers = fgetcsv($handle, escape: '\\');
         $headers = array_map(fn ($header) => preg_replace('/^\xEF\xBB\xBF/', '', trim((string) $header)), $headers ?: []);
         $rows = [];
         $line = 1;
 
-        while (($values = fgetcsv($handle)) !== false) {
+        while (($values = fgetcsv($handle, escape: '\\')) !== false) {
             $line++;
             if (count(array_filter($values, fn ($value) => ! $this->isBlank($value))) === 0) {
                 continue;

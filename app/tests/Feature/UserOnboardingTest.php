@@ -21,7 +21,7 @@ class UserOnboardingTest extends TestCase
         ];
     }
 
-    /** @dataProvider roles */
+    #[\PHPUnit\Framework\Attributes\DataProvider('roles')]
     public function test_user_can_complete_onboarding_without_a_mail_server(string $role, string $loginUrl, string $homeUrl): void
     {
         config(['mail.default' => 'unconfigured-mailer']);
@@ -36,7 +36,7 @@ class UserOnboardingTest extends TestCase
 
         $credentials = Crypt::decrypt(session('user_credentials'));
         $this->assertSame(url($loginUrl), $credentials['login_url']);
-        $this->get('/opnavi/admin/user_management')->assertSee('Temporary123');
+        $this->get($role === 'appointment' ? '/opnavi/admin/appointers' : '/opnavi/admin/user_management')->assertSee('Temporary123');
         $this->post('/opnavi/logout');
 
         $this->post($loginUrl, [
@@ -64,6 +64,41 @@ class UserOnboardingTest extends TestCase
         $this->assertGuest();
         $this->post($loginUrl, ['email' => $email, 'password' => 'Personal456'])->assertRedirect($homeUrl);
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_shared_email_keeps_portals_and_management_actions_separate(): void
+    {
+        $manager = User::factory()->create(['role' => 'admin']);
+        $email = 'shared@illuvia-inc.com';
+        $admin = User::factory()->create(['role' => 'admin', 'email' => $email, 'password' => Hash::make('AdminOnly123')]);
+        $sales = User::factory()->create(['role' => 'sales']);
+        $form = ['email' => $email, 'role' => 'appointment', 'initial_password' => 'UserOnly123'];
+
+        $this->actingAs($manager)->post(route('admin.user-management.store'), $form)
+            ->assertRedirect(route('admin.appointers.index'));
+        $appointer = User::where('role', 'appointment')->where('email', $email)->sole();
+        $this->get(route('admin.appointers.index'))->assertOk()
+            ->assertSee(route('admin.user-management.activities', $appointer), false)
+            ->assertDontSee(route('admin.user-management.activities', $admin), false)
+            ->assertDontSee($sales->email);
+        $this->get(route('admin.user-management.index'))->assertOk()
+            ->assertDontSee(route('admin.user-management.activities', $appointer), false);
+        foreach (['appointment', 'sales'] as $role) {
+            $this->post(route('admin.user-management.store'), array_replace($form, ['role' => $role]))
+                ->assertSessionHasErrors('email');
+        }
+        $this->patch(route('admin.user-management.role', $appointer), ['role' => 'admin'])->assertSessionHasErrors('role');
+        $this->assertSame('appointment', $appointer->fresh()->role);
+        $this->post('/opnavi/logout');
+        foreach ([['admin', 'UserOnly123'], ['user', 'AdminOnly123']] as [$portal, $password]) {
+            $this->post("/opnavi/$portal/login", compact('email', 'password'))->assertSessionHasErrors('email');
+            $this->assertGuest();
+        }
+        $this->post('/opnavi/user/login', ['email' => $email, 'password' => 'UserOnly123'])->assertRedirect('/opnavi/initial_setup');
+        $this->assertAuthenticatedAs($appointer);
+        $this->post('/opnavi/logout');
+        $this->post('/opnavi/admin/login', ['email' => $email, 'password' => 'AdminOnly123'])->assertRedirect('/opnavi/admin/customers');
+        $this->assertAuthenticatedAs($admin);
     }
 
     public function test_expired_password_can_be_reissued_and_requires_setup_again(): void
@@ -116,7 +151,7 @@ class UserOnboardingTest extends TestCase
         $this->actingAs($admin)->post('/opnavi/admin/user_management', [
             'email' => $admin->email,
             'initial_password' => 'Temporary123',
-            'role' => 'sales',
+            'role' => 'admin',
         ])->assertSessionHasErrors('email')->assertSessionMissing('_old_input.initial_password');
 
         foreach (['short1', 'onlyletters', '1234567890'] as $password) {

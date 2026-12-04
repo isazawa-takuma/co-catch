@@ -51,6 +51,11 @@ class User extends Authenticatable
         'initial_password_expires_at' => 'datetime',
     ];
 
+    public function managementIndexRoute(): string
+    {
+        return $this->role === 'appointment' ? 'admin.appointers.index' : 'admin.user-management.index';
+    }
+
     public function customers()
     {
         return $this->hasMany(Customer::class, 'owner_id');

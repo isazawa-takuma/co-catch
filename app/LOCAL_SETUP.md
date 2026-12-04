@@ -1,13 +1,18 @@
 # ローカル起動手順
 
-Docker Desktopを起動した状態で、`app` ディレクトリに移動して実行します。
+Docker Desktopを起動し、リポジトリの `app` ディレクトリで実行します。PHP 8.4系とLaravel 13を使用します。
 
 ```bash
 cd app
-cp .env.example .env
+docker run --rm -v "$PWD:/app" -w /app laravelsail/php84-composer:latest composer install
+cp -n .env.example .env
+./vendor/bin/sail build --pull laravel.test
 ./vendor/bin/sail up -d
-./vendor/bin/sail artisan migrate --seed
 ```
+
+新規のローカル環境でのみ、`./vendor/bin/sail artisan key:generate` と `./vendor/bin/sail artisan migrate --seed` を続けて実行します。既存環境の更新では `.env`・アプリキー・DBをそのまま使用してください。今回のPHP更新にデータの再投入は不要です。
+
+本番への配備は別作業です。WebとCLI双方でセキュリティ修正済みのPHP 8.4が使えることを確認し、DBと現行リリースをバックアップしてください。配備物は以前のZIPを流用せず、更新した `composer.lock` から `composer install --no-dev --optimize-autoloader` で作成し、対象環境で `composer check-platform-reqs --no-dev` を実行してください。
 
 ブラウザで以下を開きます。
 
@@ -23,7 +28,9 @@ http://localhost:8080
 
 ## メールサーバーなしでのユーザー追加
 
-管理者の「ユーザー管理」→「追加」からメールアドレス（ログインID）・初期パスワード・権限を登録します。登録後の画面に表示される「ログイン情報をコピー」で、本人の個別チャットへ共有してください。メール送信やSMTP設定は不要です。
+管理者は「管理者ユーザー」、アポインターは「アポインター管理」の「追加」から登録します。登録後の画面に表示される「ログイン情報をコピー」で、本人の個別チャットへ共有してください。メール送信やSMTP設定は不要です。
+
+この一覧分離を既存環境に配備する際は、DBをバックアップし、利用を一時停止した状態で新しいコードと `php artisan migrate --force` を適用してください。同じメールアドレスは管理者ログインとユーザーログインに各1件まで登録できます。営業とアポインターは同じユーザーログインを利用するため、両者間での重複はできません。区分をまたいで同じメールを登録した後は、旧版へ戻す前に重複の解消が必要です。
 
 初期パスワードの有効期限は7日間です。本人が初回ログインすると氏名・新しいパスワードの設定画面へ進み、完了するまで通常画面を利用できません。共有情報は一度だけ表示され、確認できなくなった場合はユーザー行の三点メニューから「初期パスワード再発行」を実行します。再発行もメールを送信せず、同じ共有欄を表示します。
 

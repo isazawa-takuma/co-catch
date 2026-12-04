@@ -57,7 +57,7 @@ class LoginController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        if (! Auth::attempt($credentials)) {
+        if (! Auth::attempt($credentials + ['role' => $allowedRoles])) {
             return back()
                 ->withInput($request->only('email'))
                 ->withErrors(['email' => 'メールアドレスまたはパスワードが正しくありません。']);

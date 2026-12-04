@@ -476,7 +476,7 @@ class CustomerListTest extends TestCase
         }
     }
 
-    /** @dataProvider detailModes */
+    #[\PHPUnit\Framework\Attributes\DataProvider('detailModes')]
     public function test_saving_preserves_the_filtered_neighbor_even_when_the_memo_no_longer_matches(bool $drawer): void
     {
         $user = $this->appointmentUser();

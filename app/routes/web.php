@@ -58,6 +58,7 @@ Route::middleware(['auth', 'initial.setup', 'opnavi.role:admin'])->group(functio
 
     Route::get('/opnavi/admin/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/opnavi/admin/user_management', [UserManagementController::class, 'index'])->name('admin.user-management.index');
+    Route::get('/opnavi/admin/appointers', [UserManagementController::class, 'index'])->name('admin.appointers.index');
     Route::post('/opnavi/admin/user_management', [UserManagementController::class, 'store'])->name('admin.user-management.store');
     Route::post('/opnavi/admin/user_management/{user}/reissue', [UserManagementController::class, 'reissue'])->name('admin.user-management.reissue');
     Route::get('/opnavi/admin/user_management/{user}/activities', [UserManagementController::class, 'activities'])->name('admin.user-management.activities');

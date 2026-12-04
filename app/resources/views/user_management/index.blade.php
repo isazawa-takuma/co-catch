@@ -1,8 +1,8 @@
-<x-layouts.app title="ユーザー管理">
+<x-layouts.app :title="$title">
     <div class="page-header">
         <div>
             <p class="eyebrow">オペナビ</p>
-            <h1>ユーザー管理</h1>
+            <h1>{{ $title }}</h1>
         </div>
         <button class="button primary" type="button" data-user-invite-open>追加</button>
     </div>
@@ -103,14 +103,8 @@
                     <input type="text" name="initial_password" data-user-invite-password autocomplete="new-password" required minlength="8">
                     <span class="form-hint">最低8文字・英数字混在</span>
                 </label>
-                <label>
-                    権限
-                    <select name="role">
-                        <option value="appointment" @selected(old('role') === 'appointment')>アポイント</option>
-                        <option value="sales" @selected(old('role') === 'sales')>営業</option>
-                        <option value="admin" @selected(old('role') === 'admin')>管理者</option>
-                    </select>
-                </label>
+                <input type="hidden" name="role" value="{{ $role }}">
+                <p>権限：{{ $role === 'admin' ? '管理者' : 'アポインター' }}</p>
                 <div class="form-actions">
                     <button class="button" type="button" data-user-invite-close>戻る</button>
                     <button class="button primary" type="submit">登録</button>

@@ -19,10 +19,13 @@ class UserManagementController extends Controller
 {
     public function index(Request $request)
     {
+        $role = $request->routeIs('admin.appointers.index') ? 'appointment' : 'admin';
         $credentials = $request->session()->pull('user_credentials');
 
         return response()->view('user_management.index', [
-            'users' => User::orderBy('id')->get(),
+            'users' => User::where('role', $role)->orderBy('id')->get(),
+            'role' => $role,
+            'title' => $role === 'admin' ? '管理者ユーザー' : 'アポインター管理',
             'credentials' => $credentials ? Crypt::decrypt($credentials) : null,
         ])->header('Cache-Control', 'no-store, private');
     }
@@ -83,7 +86,8 @@ class UserManagementController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'email' => ['required', 'email', 'regex:/^[^@\s]+@illuvia-inc\.com$/', 'unique:users,email'],
+            'email' => ['required', 'email', 'regex:/^[^@\s]+@illuvia-inc\.com$/',
+                Rule::unique('users')->where('login_scope', $request->input('role') === 'admin' ? 'admin' : 'user')],
             'initial_password' => ['required', 'string', Password::min(8)->letters()->numbers()],
             'role' => ['required', Rule::in(['appointment', 'sales', 'admin'])],
         ]);
@@ -101,8 +105,7 @@ class UserManagementController extends Controller
                 ]);
             });
         } catch (Throwable) {
-            return redirect()
-                ->route('admin.user-management.index')
+            return back()
                 ->withInput($request->except('initial_password'))
                 ->with('open_user_invite', true)
                 ->with('error', 'ユーザーの追加に失敗しました。時間をおいて再度お試しください。');
@@ -116,7 +119,7 @@ class UserManagementController extends Controller
     {
         if ($request->user()->is($user)) {
             return redirect()
-                ->route('admin.user-management.index')
+                ->route($user->managementIndexRoute())
                 ->with('error', '自分自身の初期パスワードは再発行できません。パスワード変更をご利用ください。');
         }
 
@@ -134,7 +137,7 @@ class UserManagementController extends Controller
             });
         } catch (Throwable) {
             return redirect()
-                ->route('admin.user-management.index')
+                ->route($user->managementIndexRoute())
                 ->with('error', '初期パスワードの再発行に失敗しました。時間をおいて再度お試しください。');
         }
 
@@ -146,7 +149,7 @@ class UserManagementController extends Controller
     {
         // Keep plaintext credentials out of session storage and consume them on the next index view.
         return redirect()
-            ->route('admin.user-management.index')
+            ->route($user->managementIndexRoute())
             ->with('user_credentials', Crypt::encrypt([
                 'email' => $user->email,
                 'initial_password' => $initialPassword,
@@ -159,7 +162,7 @@ class UserManagementController extends Controller
     {
         if ($request->user()->is($user)) {
             return redirect()
-                ->route('admin.user-management.index')
+                ->route($user->managementIndexRoute())
                 ->with('error', '自分自身の権限は変更できません。');
         }
 
@@ -172,7 +175,7 @@ class UserManagementController extends Controller
     {
         if ($request->user()->is($user)) {
             return redirect()
-                ->route('admin.user-management.index')
+                ->route($user->managementIndexRoute())
                 ->with('error', '自分自身の権限は変更できません。');
         }
 
@@ -180,12 +183,14 @@ class UserManagementController extends Controller
             'role' => ['required', Rule::in(['appointment', 'sales', 'admin'])],
         ]);
 
-        $user->forceFill([
-            'role' => $validated['role'],
-        ])->save();
+        try {
+            $user->forceFill(['role' => $validated['role']])->save();
+        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+            return back()->withErrors(['role' => '変更先のログイン画面には、同じメールアドレスが既に登録されています。']);
+        }
 
         return redirect()
-            ->route('admin.user-management.index')
+            ->route($user->managementIndexRoute())
             ->with('status', $user->email.' の権限を変更しました。');
     }
 
@@ -193,7 +198,7 @@ class UserManagementController extends Controller
     {
         if ($request->user()->is($user)) {
             return redirect()
-                ->route('admin.user-management.index')
+                ->route($user->managementIndexRoute())
                 ->with('error', '自分自身は無効化できません。');
         }
 
@@ -202,7 +207,7 @@ class UserManagementController extends Controller
         ])->save();
 
         return redirect()
-            ->route('admin.user-management.index')
+            ->route($user->managementIndexRoute())
             ->with('status', $user->email.' を無効化しました。');
     }
 
