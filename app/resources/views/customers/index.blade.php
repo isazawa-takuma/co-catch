@@ -195,7 +195,7 @@
                             一括コール担当設定
                             <select name="owner_id">
                                 <option value="">未担当</option>
-                                @foreach ($users as $user)
+                                @foreach ($users->where('role', 'appointment') as $user)
                                     <option value="{{ $user->id }}">{{ $user->name }}</option>
                                 @endforeach
                             </select>

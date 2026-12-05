@@ -654,7 +654,7 @@ class CustomerListTest extends TestCase
 
     public function test_selected_customers_owner_can_be_bulk_updated(): void
     {
-        $owner = User::factory()->create(['name' => '荒', 'is_active' => true]);
+        $owner = User::factory()->create(['name' => '荒', 'role' => 'appointment', 'is_active' => true]);
         $selectedCustomer = Customer::create($this->customerData(['business_name' => '選択顧客']));
         $otherCustomer = Customer::create($this->customerData(['business_name' => '未選択顧客', 'address' => '埼玉県川口市1-2-3']));
         $redirectTo = url('/opnavi/admin/customers?per_page=25');
@@ -675,6 +675,31 @@ class CustomerListTest extends TestCase
             'id' => $otherCustomer->id,
             'owner_id' => null,
         ]);
+    }
+
+    public function test_bulk_owner_choices_and_updates_only_allow_active_appointers_or_unassigned(): void
+    {
+        $owner = User::factory()->create(['role' => 'appointment', 'is_active' => true]);
+        $customer = Customer::create($this->customerData(['owner_id' => $owner->id]));
+        $ineligible = [];
+        foreach ([['admin', true], ['sales', true], ['member', true], ['appointment', false]] as [$role, $active]) {
+            $ineligible[] = User::factory()->create(['role' => $role, 'is_active' => $active]);
+        }
+
+        $html = $this->get('/opnavi/admin/customers')->assertOk()->getContent();
+        $doc = new \DOMDocument();
+        $doc->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $options = (new \DOMXPath($doc))->query('//form[@id="bulk-owner-form"]//select[@name="owner_id"]/option');
+        $this->assertSame(['', (string) $owner->id], array_map(fn ($option) => $option->getAttribute('value'), iterator_to_array($options)));
+
+        foreach ($ineligible as $user) {
+            $this->patch(route('customers.bulk-owner'), ['customer_ids' => [$customer->id], 'owner_id' => $user->id])
+                ->assertSessionHasErrors('owner_id');
+            $this->assertEquals($owner->id, $customer->fresh()->owner_id);
+        }
+        $this->patch(route('customers.bulk-owner'), ['customer_ids' => [$customer->id], 'owner_id' => ''])
+            ->assertSessionHasNoErrors();
+        $this->assertNull($customer->fresh()->owner_id);
     }
 
     public function test_bulk_owner_update_requires_selected_customers(): void
