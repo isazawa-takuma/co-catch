@@ -140,10 +140,7 @@
             <label>
                 コール担当
                 <select name="owner_id" @disabled($isUserScreen)>
-                    <option value="">未担当</option>
-                    @foreach ($users as $user)
-                        <option value="{{ $user->id }}" @selected((string) $basicInput('owner_id', $customer->owner_id) === (string) $user->id)>{{ $user->name }}</option>
-                    @endforeach
+                    @include('customers._call_owner_options', ['selectedId' => $basicInput('owner_id', $customer->owner_id)])
                 </select>
             </label>
             <label>

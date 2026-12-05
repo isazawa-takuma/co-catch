@@ -33,7 +33,7 @@ class CustomerUpdateRequest extends CustomerDetailRequest
             'monthly_open_days' => ['nullable', 'integer', 'min:0'],
             'request_booking_status' => ['nullable', 'string', 'max:255'],
             'status' => ['sometimes', 'required', Rule::in(Customer::STATUSES)],
-            'owner_id' => ['nullable', 'exists:users,id'],
+            'owner_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'appointment')->where('is_active', true)],
             'sales_owner_id' => [
                 'nullable',
                 Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', 'sales')->where('is_active', true)),

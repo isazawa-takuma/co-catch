@@ -416,7 +416,7 @@ class CustomerListTest extends TestCase
 
     public function test_inline_owner_update_returns_to_customer_list(): void
     {
-        $owner = User::factory()->create(['name' => '砂澤', 'is_active' => true]);
+        $owner = User::factory()->create(['name' => '砂澤', 'role' => 'appointment', 'is_active' => true]);
         $customer = Customer::create($this->customerData(['owner_id' => null]));
         $redirectTo = url('/opnavi/admin/customers?region=埼玉県&owner_id='.$owner->id);
 
@@ -431,6 +431,34 @@ class CustomerListTest extends TestCase
             'id' => $customer->id,
             'owner_id' => $owner->id,
         ]);
+    }
+
+    public function test_detail_call_owner_choices_preserve_legacy_owner_until_reassigned(): void
+    {
+        $legacy = User::factory()->create(['role' => 'sales', 'is_active' => true]);
+        $eligible = User::factory()->create(['role' => 'appointment', 'is_active' => true]);
+        $inactive = User::factory()->create(['role' => 'appointment', 'is_active' => false]);
+        $customer = Customer::create($this->customerData(['owner_id' => $legacy->id]));
+        $url = route('customers.show', $customer);
+
+        foreach ([$this->get($url), $this->get($url.'?modal=1', ['X-Requested-With' => 'XMLHttpRequest'])] as $response) {
+            $doc = new \DOMDocument();
+            $doc->loadHTML($response->assertOk()->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+            $xpath = new \DOMXPath($doc);
+            $options = '//select[@name="owner_id"]/option';
+            $this->assertSame(['', (string) $eligible->id], array_map(fn ($o) => $o->getAttribute('value'), iterator_to_array($xpath->query($options.'[not(@disabled)]'))));
+            $this->assertSame((string) $legacy->id, $xpath->query($options.'[@disabled and @selected]')->item(0)->getAttribute('value'));
+        }
+
+        $this->patch($url, ['sales_memo' => 'メモのみ更新'])->assertSessionHasNoErrors();
+        $this->assertEquals($legacy->id, $customer->fresh()->owner_id);
+        foreach ([$legacy, $inactive] as $invalid) {
+            $this->patchJson($url, ['owner_id' => $invalid->id])->assertUnprocessable()->assertJsonValidationErrors('owner_id');
+        }
+        $this->patch($url, ['owner_id' => $eligible->id])->assertSessionHasNoErrors();
+        $this->assertEquals($eligible->id, $customer->fresh()->owner_id);
+        $this->patch($url, ['owner_id' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($customer->fresh()->owner_id);
     }
 
     public function test_invalid_customer_update_does_not_show_success_status(): void

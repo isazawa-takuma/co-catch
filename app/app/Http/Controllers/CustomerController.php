@@ -51,7 +51,7 @@ class CustomerController extends Controller
 
         return view('customers.index', [
             'customers' => $this->queryService->paginate($request, $scopeUserId, $scopeColumn),
-            'users' => $this->queryService->activeUsers(),
+            'appointers' => $this->queryService->activeAppointers(),
             'ranks' => Activity::RANKS,
             'filters' => $filters,
             'regions' => $this->queryService->regions(),
@@ -86,7 +86,7 @@ class CustomerController extends Controller
         return view($view, [
             'customer' => $customer,
             'detailQuery' => CustomerQueryService::listContext($request->query()),
-            'users' => $this->queryService->activeUsers(),
+            'appointers' => $this->queryService->activeAppointers(),
             'salesUsers' => $this->queryService->activeSalesUsers(),
             'statuses' => Customer::STATUSES,
             'activityStatuses' => Activity::STATUSES,
@@ -165,7 +165,7 @@ class CustomerController extends Controller
     {
         $data = $request->validated();
         $updatedCount = $this->customerService->bulkUpdateOwner($data['customer_ids'], $data['owner_id'] ?? null);
-        $ownerName = $this->queryService->activeUsers()->firstWhere('id', (int) ($data['owner_id'] ?? 0))?->name ?? '未担当';
+        $ownerName = $this->queryService->activeAppointers()->firstWhere('id', (int) ($data['owner_id'] ?? 0))?->name ?? '未担当';
 
         return $this->redirectToList($request)
             ->with('status', $updatedCount.'件のコール担当を'.$ownerName.'に更新しました');

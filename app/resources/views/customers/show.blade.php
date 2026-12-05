@@ -23,7 +23,7 @@
 
     @include('customers._detail', [
         'customer' => $customer,
-        'users' => $users,
+        'appointers' => $appointers,
         'statuses' => $statuses,
         'contactStatuses' => $contactStatuses,
         'previousCustomer' => $previousCustomer,

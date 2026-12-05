@@ -195,7 +195,7 @@
                             一括コール担当設定
                             <select name="owner_id">
                                 <option value="">未担当</option>
-                                @foreach ($users->where('role', 'appointment') as $user)
+                                @foreach ($appointers as $user)
                                     <option value="{{ $user->id }}">{{ $user->name }}</option>
                                 @endforeach
                             </select>
@@ -273,10 +273,7 @@
                                                 @method('patch')
                                                 <input type="hidden" name="redirect_to" value="{{ url()->full() }}">
                                                 <select name="owner_id" onchange="this.form.submit()" data-customer-owner-select>
-                                                    <option value="">未担当</option>
-                                                    @foreach ($users as $user)
-                                                        <option value="{{ $user->id }}" @selected($customer->owner_id === $user->id)>{{ $user->name }}</option>
-                                                    @endforeach
+                                                    @include('customers._call_owner_options', ['selectedId' => $customer->owner_id])
                                                 </select>
                                             </form>
                                         @endif

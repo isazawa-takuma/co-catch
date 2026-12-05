@@ -38,9 +38,9 @@ class CustomerQueryService
             ->withQueryString();
     }
 
-    public function activeUsers()
+    public function activeAppointers()
     {
-        return User::where('is_active', true)->orderBy('id')->get();
+        return User::where('is_active', true)->where('role', 'appointment')->orderBy('id')->get();
     }
 
     public function activeSalesUsers()
