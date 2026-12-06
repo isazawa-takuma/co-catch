@@ -73,7 +73,9 @@ class UserManagementTest extends TestCase
         $response->assertSee('登録');
         $response->assertSee('メールは送信されません。');
         $response->assertSee('管理者');
-        $response->assertSee(route('admin.user-management.activities', User::where('email', 'admin@example.com')->firstOrFail()), false);
+        $adminActivityUrl = route('admin.user-management.activities', User::where('email', 'admin@example.com')->firstOrFail());
+        $response->assertDontSee($adminActivityUrl, false);
+        $this->get($adminActivityUrl)->assertRedirect(route('admin.user-management.index'));
         $response->assertSee('admin@example.com');
         $response->assertDontSee('一般ユーザー');
         $response->assertDontSee('user@example.com');

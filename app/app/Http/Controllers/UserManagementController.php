@@ -32,6 +32,10 @@ class UserManagementController extends Controller
 
     public function activities(Request $request, User $user)
     {
+        if ($user->role === 'admin') {
+            return redirect()->route('admin.user-management.index');
+        }
+
         $now = now();
         $dateRange = validator([
             'result_from' => $request->input('result_from') ?: $now->copy()->startOfMonth()->toDateString(),

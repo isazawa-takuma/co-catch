@@ -51,9 +51,13 @@
                         @foreach ($users as $user)
                             <tr>
                                 <td>
-                                    <a class="user-management-name-link" href="{{ route('admin.user-management.activities', $user) }}">
+                                    @if ($user->role === 'admin')
                                         {{ $user->name }}
-                                    </a>
+                                    @else
+                                        <a class="user-management-name-link" href="{{ route('admin.user-management.activities', $user) }}">
+                                            {{ $user->name }}
+                                        </a>
+                                    @endif
                                 </td>
                                 <td>{{ $user->email }}</td>
                                 <td>{{ $user->role }}</td>
